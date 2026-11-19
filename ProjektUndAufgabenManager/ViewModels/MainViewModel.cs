@@ -1,0 +1,353 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Input;
+using Microsoft.EntityFrameworkCore;
+using ProjektUndAufgabenManager.Data;
+using ProjektUndAufgabenManager.Models;
+
+namespace ProjektUndAufgabenManager.ViewModels;
+
+public class MainViewModel : ViewModelBase
+{
+    // ==========================================
+    // ObservableCollections für UI-Data-Binding
+    // ==========================================
+    public ObservableCollection<Category> Categories { get; } = new();
+    public ObservableCollection<Project> Projects { get; } = new();
+    public ObservableCollection<Project> FilteredProjects { get; } = new();
+    public ObservableCollection<TaskItem> Tasks { get; } = new();
+    public ObservableCollection<TaskItem> FilteredTasks { get; } = new();
+
+    // ==========================================
+    // Selektierte Elemente
+    // ==========================================
+    private Category? _selectedCategory;
+    public Category? SelectedCategory
+    {
+        get => _selectedCategory;
+        set
+        {
+            if (SetProperty(ref _selectedCategory, value))
+            {
+                ApplyProjectFilter();
+            }
+        }
+    }
+
+    private Project? _selectedProject;
+    public Project? SelectedProject
+    {
+        get => _selectedProject;
+        set
+        {
+            if (SetProperty(ref _selectedProject, value))
+            {
+                ApplyTaskFilter();
+            }
+        }
+    }
+
+    private TaskItem? _selectedTask;
+    public TaskItem? SelectedTask
+    {
+        get => _selectedTask;
+        set => SetProperty(ref _selectedTask, value);
+    }
+
+    // ==========================================
+    // Suchbegriff & Filter
+    // ==========================================
+    private string _searchQuery = string.Empty;
+    public string SearchQuery
+    {
+        get => _searchQuery;
+        set
+        {
+            if (SetProperty(ref _searchQuery, value))
+            {
+                ApplyTaskFilter();
+            }
+        }
+    }
+
+    // ==========================================
+    // Dashboard Kennzahlen
+    // ==========================================
+    private int _totalTasksCount;
+    public int TotalTasksCount
+    {
+        get => _totalTasksCount;
+        set => SetProperty(ref _totalTasksCount, value);
+    }
+
+    private int _completedTasksCount;
+    public int CompletedTasksCount
+    {
+        get => _completedTasksCount;
+        set => SetProperty(ref _completedTasksCount, value);
+    }
+
+    private int _openTasksCount;
+    public int OpenTasksCount
+    {
+        get => _openTasksCount;
+        set => SetProperty(ref _openTasksCount, value);
+    }
+
+    private int _overdueTasksCount;
+    public int OverdueTasksCount
+    {
+        get => _overdueTasksCount;
+        set => SetProperty(ref _overdueTasksCount, value);
+    }
+
+    private double _overallProgress;
+    public double OverallProgress
+    {
+        get => _overallProgress;
+        set => SetProperty(ref _overallProgress, value);
+    }
+
+    // ==========================================
+    // Commands
+    // ==========================================
+    public ICommand LoadDataCommand { get; }
+    public ICommand AddCategoryCommand { get; }
+    public ICommand DeleteCategoryCommand { get; }
+    public ICommand AddProjectCommand { get; }
+    public ICommand DeleteProjectCommand { get; }
+    public ICommand AddTaskCommand { get; }
+    public ICommand DeleteTaskCommand { get; }
+    public ICommand ToggleTaskStatusCommand { get; }
+
+    public MainViewModel()
+    {
+        LoadDataCommand = new RelayCommand(LoadData);
+        AddCategoryCommand = new RelayCommand(AddCategory);
+        DeleteCategoryCommand = new RelayCommand(DeleteCategory, () => SelectedCategory != null);
+        AddProjectCommand = new RelayCommand(AddProject, () => SelectedCategory != null);
+        DeleteProjectCommand = new RelayCommand(DeleteProject, () => SelectedProject != null);
+        AddTaskCommand = new RelayCommand(AddTask, () => SelectedProject != null);
+        DeleteTaskCommand = new RelayCommand(DeleteTask, () => SelectedTask != null);
+        ToggleTaskStatusCommand = new RelayCommand(ToggleTaskStatus, () => SelectedTask != null);
+
+        // Daten beim Start laden
+        LoadData();
+    }
+
+    public void LoadData()
+    {
+        try
+        {
+            using var db = new AppDbContext();
+            db.Database.EnsureCreated();
+
+            var categories = db.Categories.OrderBy(c => c.Name).ToList();
+            var projects = db.Projects.Include(p => p.Tasks).Include(p => p.Category).OrderByDescending(p => p.CreatedAt).ToList();
+            var tasks = db.Tasks.Include(t => t.Project).ToList();
+
+            Categories.Clear();
+            foreach (var c in categories) Categories.Add(c);
+
+            Projects.Clear();
+            foreach (var p in projects) Projects.Add(p);
+
+            Tasks.Clear();
+            foreach (var t in tasks) Tasks.Add(t);
+
+            ApplyProjectFilter();
+            ApplyTaskFilter();
+            UpdateDashboardMetrics();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Fehler beim Laden der Datenbank: {ex.Message}", "Datenbankfehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ApplyProjectFilter()
+    {
+        FilteredProjects.Clear();
+        var query = Projects.AsEnumerable();
+
+        if (SelectedCategory != null)
+        {
+            query = query.Where(p => p.CategoryId == SelectedCategory.Id);
+        }
+
+        foreach (var p in query)
+        {
+            FilteredProjects.Add(p);
+        }
+
+        // Falls das ausgewählte Projekt nicht mehr in der gefilterten Liste ist:
+        if (SelectedProject != null && !FilteredProjects.Contains(SelectedProject))
+        {
+            SelectedProject = FilteredProjects.FirstOrDefault();
+        }
+        else if (SelectedProject == null)
+        {
+            SelectedProject = FilteredProjects.FirstOrDefault();
+        }
+    }
+
+    private void ApplyTaskFilter()
+    {
+        FilteredTasks.Clear();
+
+        if (SelectedProject == null)
+        {
+            return;
+        }
+
+        var query = Tasks.Where(t => t.ProjectId == SelectedProject.Id);
+
+        if (!string.IsNullOrWhiteSpace(SearchQuery))
+        {
+            query = query.Where(t => t.Title.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase));
+        }
+
+        foreach (var task in query.OrderBy(t => t.DueDate))
+        {
+            FilteredTasks.Add(task);
+        }
+    }
+
+    public void UpdateDashboardMetrics()
+    {
+        TotalTasksCount = Tasks.Count;
+        CompletedTasksCount = Tasks.Count(t => t.Status == Models.TaskStatus.Done);
+        OpenTasksCount = Tasks.Count(t => t.Status != Models.TaskStatus.Done);
+        OverdueTasksCount = Tasks.Count(t => t.DueDate.HasValue && t.DueDate.Value.Date < DateTime.Today && t.Status != Models.TaskStatus.Done);
+
+        // Gewichteter Gesamtfortschritt gemäß Konzeption: (Summe aller erledigten Aufgaben / Summe aller Aufgaben) * 100
+        OverallProgress = TotalTasksCount == 0 
+            ? 0.0 
+            : Math.Round(((double)CompletedTasksCount / TotalTasksCount) * 100, 1);
+    }
+
+    private void AddCategory()
+    {
+        // Wird später per Dialog aufgerufen
+    }
+
+    private void DeleteCategory()
+    {
+        if (SelectedCategory == null) return;
+
+        try
+        {
+            using var db = new AppDbContext();
+            // Prüfen ob Projekte zugeordnet sind (Löschregel: Restrict)
+            bool hasProjects = db.Projects.Any(p => p.CategoryId == SelectedCategory.Id);
+            if (hasProjects)
+            {
+                MessageBox.Show("Die Kategorie kann nicht gelöscht werden, da ihr noch Projekte zugeordnet sind.", "Validierung", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var cat = db.Categories.Find(SelectedCategory.Id);
+            if (cat != null)
+            {
+                db.Categories.Remove(cat);
+                db.SaveChanges();
+                Categories.Remove(SelectedCategory);
+                SelectedCategory = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Fehler beim Löschen: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void AddProject()
+    {
+        // Dialog-Integration
+    }
+
+    private void DeleteProject()
+    {
+        if (SelectedProject == null) return;
+
+        var result = MessageBox.Show($"Möchten Sie das Projekt '{SelectedProject.Name}' und alle zugehörigen Aufgaben wirklich löschen?", "Projekt löschen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (result != MessageBoxResult.Yes) return;
+
+        try
+        {
+            using var db = new AppDbContext();
+            var proj = db.Projects.Include(p => p.Tasks).FirstOrDefault(p => p.Id == SelectedProject.Id);
+            if (proj != null)
+            {
+                db.Projects.Remove(proj); // Kaskadierendes Löschen via EF Core
+                db.SaveChanges();
+
+                Projects.Remove(SelectedProject);
+                ApplyProjectFilter();
+                LoadData();
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Fehler beim Löschen des Projekts: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void AddTask()
+    {
+        // Dialog-Integration
+    }
+
+    private void DeleteTask()
+    {
+        if (SelectedTask == null) return;
+
+        try
+        {
+            using var db = new AppDbContext();
+            var task = db.Tasks.Find(SelectedTask.Id);
+            if (task != null)
+            {
+                db.Tasks.Remove(task);
+                db.SaveChanges();
+                Tasks.Remove(SelectedTask);
+                ApplyTaskFilter();
+                UpdateDashboardMetrics();
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Fehler beim Löschen der Aufgabe: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ToggleTaskStatus()
+    {
+        if (SelectedTask == null) return;
+
+        try
+        {
+            using var db = new AppDbContext();
+            var task = db.Tasks.Find(SelectedTask.Id);
+            if (task != null)
+            {
+                task.Status = task.Status switch
+                {
+                    Models.TaskStatus.Open => Models.TaskStatus.InProgress,
+                    Models.TaskStatus.InProgress => Models.TaskStatus.Done,
+                    Models.TaskStatus.Done => Models.TaskStatus.Open,
+                    _ => Models.TaskStatus.Open
+                };
+
+                db.SaveChanges();
+                SelectedTask.Status = task.Status;
+                OnPropertyChanged(nameof(FilteredTasks));
+                UpdateDashboardMetrics();
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Fehler beim Aktualisieren: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+}
