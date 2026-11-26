@@ -31,7 +31,10 @@
                 <TextBlock DockPanel.Dock="Top" Text="Workspace" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16"/>
 
                 <!-- Kategorien Sektion -->
-                <TextBlock DockPanel.Dock="Top" Text="KATEGORIEN" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddCategoryCommand}" Padding="8,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
+                    <TextBlock Text="KATEGORIEN" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Height="130" Margin="0,0,0,16" BorderBrush="{StaticResource BorderBrush}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -41,7 +44,10 @@
                 </ListBox>
 
                 <!-- Projekte Sektion -->
-                <TextBlock DockPanel.Dock="Top" Text="PROJEKTE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,8"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddProjectCommand}" Padding="8,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
+                    <TextBlock Text="PROJEKTE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                </DockPanel>
                 <ListBox ItemsSource="{Binding FilteredProjects}" SelectedItem="{Binding SelectedProject}" BorderBrush="{StaticResource BorderBrush}">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
@@ -122,6 +128,7 @@
 
                 <!-- Aktionen -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                    <Button Content="+ Neue Aufgabe" Command="{Binding AddTaskCommand}" Margin="0,0,8,0" Background="{StaticResource PrimaryBrush}" FontWeight="SemiBold"/>
                     <Button Content="Status ändern" Command="{Binding ToggleTaskStatusCommand}" Margin="0,0,8,0" Background="#475569"/>
                     <Button Content="Aufgabe löschen" Command="{Binding DeleteTaskCommand}" Background="#DC2626"/>
                 </StackPanel>

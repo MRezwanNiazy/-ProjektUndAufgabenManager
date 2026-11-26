@@ -125,7 +125,7 @@ public class MainViewModel : ViewModelBase
         LoadDataCommand = new RelayCommand(LoadData);
         AddCategoryCommand = new RelayCommand(AddCategory);
         DeleteCategoryCommand = new RelayCommand(DeleteCategory, () => SelectedCategory != null);
-        AddProjectCommand = new RelayCommand(AddProject, () => SelectedCategory != null);
+        AddProjectCommand = new RelayCommand(AddProject);
         DeleteProjectCommand = new RelayCommand(DeleteProject, () => SelectedProject != null);
         AddTaskCommand = new RelayCommand(AddTask, () => SelectedProject != null);
         DeleteTaskCommand = new RelayCommand(DeleteTask, () => SelectedTask != null);
@@ -228,7 +228,35 @@ public class MainViewModel : ViewModelBase
 
     private void AddCategory()
     {
-        // Wird später per Dialog aufgerufen
+        var dialogVm = new CategoryDialogViewModel();
+        var dialog = new Views.CategoryDialog(dialogVm)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dialog.ShowDialog() == true && dialogVm.CreatedCategory != null)
+        {
+            var cat = dialogVm.CreatedCategory;
+            if (Categories.Any(c => c.Name.Equals(cat.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show($"Die Kategorie '{cat.Name}' existiert bereits.", "Hinweis", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                using var db = new AppDbContext();
+                db.Categories.Add(cat);
+                db.SaveChanges();
+
+                Categories.Add(cat);
+                SelectedCategory = cat;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fehler beim Speichern der Kategorie: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 
     private void DeleteCategory()
@@ -263,7 +291,37 @@ public class MainViewModel : ViewModelBase
 
     private void AddProject()
     {
-        // Dialog-Integration
+        if (!Categories.Any())
+        {
+            MessageBox.Show("Bitte legen Sie zuerst mindestens eine Kategorie an.", "Hinweis", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialogVm = new ProjectDialogViewModel(Categories, SelectedCategory);
+        var dialog = new Views.ProjectDialog(dialogVm)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dialog.ShowDialog() == true && dialogVm.CreatedProject != null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var proj = dialogVm.CreatedProject;
+                db.Projects.Add(proj);
+                db.SaveChanges();
+
+                proj.Category = Categories.FirstOrDefault(c => c.Id == proj.CategoryId);
+                Projects.Insert(0, proj);
+                ApplyProjectFilter();
+                SelectedProject = proj;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fehler beim Speichern des Projekts: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 
     private void DeleteProject()
@@ -295,7 +353,45 @@ public class MainViewModel : ViewModelBase
 
     private void AddTask()
     {
-        // Dialog-Integration
+        if (SelectedProject == null && !Projects.Any())
+        {
+            MessageBox.Show("Bitte erstellen oder wählen Sie zuerst ein Projekt aus.", "Hinweis", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialogVm = new TaskDialogViewModel(Projects, SelectedProject);
+        var dialog = new Views.TaskDialog(dialogVm)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dialog.ShowDialog() == true && dialogVm.CreatedTask != null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var task = dialogVm.CreatedTask;
+                db.Tasks.Add(task);
+                db.SaveChanges();
+
+                // Lade Projekt-Referenz für die Ansicht
+                task.Project = Projects.FirstOrDefault(p => p.Id == task.ProjectId);
+                Tasks.Add(task);
+
+                // Projekt-Task-Liste aktualisieren
+                if (task.Project != null)
+                {
+                    task.Project.Tasks.Add(task);
+                }
+
+                ApplyTaskFilter();
+                UpdateDashboardMetrics();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fehler beim Speichern der Aufgabe: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
     }
 
     private void DeleteTask()
