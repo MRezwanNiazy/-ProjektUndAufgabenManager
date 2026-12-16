@@ -71,6 +71,92 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    public IReadOnlyList<string> PriorityFilterOptions { get; } =
+    [
+        "Alle Prioritäten",
+        "Hoch",
+        "Mittel",
+        "Niedrig"
+    ];
+
+    private string _selectedPriorityFilter = "Alle Prioritäten";
+    public string SelectedPriorityFilter
+    {
+        get => _selectedPriorityFilter;
+        set
+        {
+            if (SetProperty(ref _selectedPriorityFilter, value))
+            {
+                ApplyTaskFilter();
+            }
+        }
+    }
+
+    public IReadOnlyList<string> StatusFilterOptions { get; } =
+    [
+        "Alle Status",
+        "Offen",
+        "In Bearbeitung",
+        "Erledigt"
+    ];
+
+    private string _selectedStatusFilter = "Alle Status";
+    public string SelectedStatusFilter
+    {
+        get => _selectedStatusFilter;
+        set
+        {
+            if (SetProperty(ref _selectedStatusFilter, value))
+            {
+                ApplyTaskFilter();
+            }
+        }
+    }
+
+    public IReadOnlyList<string> DueDateFilterOptions { get; } =
+    [
+        "Alle Fristen",
+        "Überfällig",
+        "Heute",
+        "Diese Woche",
+        "Ohne Datum"
+    ];
+
+    private string _selectedDueDateFilter = "Alle Fristen";
+    public string SelectedDueDateFilter
+    {
+        get => _selectedDueDateFilter;
+        set
+        {
+            if (SetProperty(ref _selectedDueDateFilter, value))
+            {
+                ApplyTaskFilter();
+            }
+        }
+    }
+
+    public IReadOnlyList<string> SortOptions { get; } =
+    [
+        "Fälligkeit (aufsteigend)",
+        "Fälligkeit (absteigend)",
+        "Priorität (hoch → niedrig)",
+        "Titel (A–Z)",
+        "Status"
+    ];
+
+    private string _selectedSortOption = "Fälligkeit (aufsteigend)";
+    public string SelectedSortOption
+    {
+        get => _selectedSortOption;
+        set
+        {
+            if (SetProperty(ref _selectedSortOption, value))
+            {
+                ApplyTaskFilter();
+            }
+        }
+    }
+
     // ==========================================
     // Dashboard Kennzahlen
     // ==========================================
@@ -122,6 +208,7 @@ public class MainViewModel : ViewModelBase
     public ICommand EditTaskCommand { get; }
     public ICommand DeleteTaskCommand { get; }
     public ICommand ToggleTaskStatusCommand { get; }
+    public ICommand ResetFiltersCommand { get; }
 
     public MainViewModel()
     {
@@ -135,6 +222,7 @@ public class MainViewModel : ViewModelBase
         EditTaskCommand = new RelayCommand(EditTask, () => SelectedTask != null);
         DeleteTaskCommand = new RelayCommand(DeleteTask, () => SelectedTask != null);
         ToggleTaskStatusCommand = new RelayCommand(ToggleTaskStatus, param => (param as TaskItem ?? SelectedTask) != null);
+        ResetFiltersCommand = new RelayCommand(ResetFilters);
 
         // Daten beim Start laden
         LoadData();
@@ -212,10 +300,62 @@ public class MainViewModel : ViewModelBase
             query = query.Where(t => t.Title.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase));
         }
 
-        foreach (var task in query.OrderBy(t => t.DueDate))
+        query = SelectedPriorityFilter switch
+        {
+            "Hoch" => query.Where(t => t.Priority == TaskPriority.High),
+            "Mittel" => query.Where(t => t.Priority == TaskPriority.Medium),
+            "Niedrig" => query.Where(t => t.Priority == TaskPriority.Low),
+            _ => query
+        };
+
+        query = SelectedStatusFilter switch
+        {
+            "Offen" => query.Where(t => t.Status == Models.TaskStatus.Open),
+            "In Bearbeitung" => query.Where(t => t.Status == Models.TaskStatus.InProgress),
+            "Erledigt" => query.Where(t => t.Status == Models.TaskStatus.Done),
+            _ => query
+        };
+
+        var today = DateTime.Today;
+        query = SelectedDueDateFilter switch
+        {
+            "Überfällig" => query.Where(t => t.DueDate.HasValue && t.DueDate.Value.Date < today && t.Status != Models.TaskStatus.Done),
+            "Heute" => query.Where(t => t.DueDate.HasValue && t.DueDate.Value.Date == today),
+            "Diese Woche" => query.Where(t => t.DueDate.HasValue && t.DueDate.Value.Date >= today && t.DueDate.Value.Date <= today.AddDays(7)),
+            "Ohne Datum" => query.Where(t => !t.DueDate.HasValue),
+            _ => query
+        };
+
+        IOrderedEnumerable<TaskItem> sorted = SelectedSortOption switch
+        {
+            "Fälligkeit (absteigend)" => query.OrderByDescending(t => t.DueDate ?? DateTime.MinValue),
+            "Priorität (hoch → niedrig)" => query.OrderByDescending(t => (int)t.Priority).ThenBy(t => t.DueDate ?? DateTime.MaxValue),
+            "Titel (A–Z)" => query.OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase),
+            "Status" => query.OrderBy(t => (int)t.Status).ThenBy(t => t.DueDate ?? DateTime.MaxValue),
+            _ => query.OrderBy(t => t.DueDate ?? DateTime.MaxValue).ThenByDescending(t => (int)t.Priority)
+        };
+
+        foreach (var task in sorted)
         {
             FilteredTasks.Add(task);
         }
+    }
+
+    private void ResetFilters()
+    {
+        _searchQuery = string.Empty;
+        _selectedPriorityFilter = "Alle Prioritäten";
+        _selectedStatusFilter = "Alle Status";
+        _selectedDueDateFilter = "Alle Fristen";
+        _selectedSortOption = "Fälligkeit (aufsteigend)";
+
+        OnPropertyChanged(nameof(SearchQuery));
+        OnPropertyChanged(nameof(SelectedPriorityFilter));
+        OnPropertyChanged(nameof(SelectedStatusFilter));
+        OnPropertyChanged(nameof(SelectedDueDateFilter));
+        OnPropertyChanged(nameof(SelectedSortOption));
+
+        ApplyTaskFilter();
     }
 
     public void UpdateDashboardMetrics()
@@ -557,6 +697,7 @@ public class MainViewModel : ViewModelBase
                 targetTask.Status = task.Status;
                 var project = targetTask.Project ?? Projects.FirstOrDefault(p => p.Id == targetTask.ProjectId);
                 project?.NotifyProgressChanged();
+                ApplyTaskFilter();
                 UpdateDashboardMetrics();
             }
         }
