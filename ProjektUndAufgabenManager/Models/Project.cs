@@ -1,10 +1,17 @@
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ProjektUndAufgabenManager.Models;
 
-public class Project
+public class Project : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void NotifyProgressChanged()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ProgressPercentage)));
+    }
     public int Id { get; set; }
 
     public int CategoryId { get; set; }

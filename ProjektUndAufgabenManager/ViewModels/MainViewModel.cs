@@ -43,6 +43,7 @@ public class MainViewModel : ViewModelBase
             if (SetProperty(ref _selectedProject, value))
             {
                 ApplyTaskFilter();
+                UpdateDashboardMetrics();
             }
         }
     }
@@ -129,7 +130,7 @@ public class MainViewModel : ViewModelBase
         DeleteProjectCommand = new RelayCommand(DeleteProject, () => SelectedProject != null);
         AddTaskCommand = new RelayCommand(AddTask, () => SelectedProject != null);
         DeleteTaskCommand = new RelayCommand(DeleteTask, () => SelectedTask != null);
-        ToggleTaskStatusCommand = new RelayCommand(ToggleTaskStatus, () => SelectedTask != null);
+        ToggleTaskStatusCommand = new RelayCommand(ToggleTaskStatus, param => (param as TaskItem ?? SelectedTask) != null);
 
         // Daten beim Start laden
         LoadData();
@@ -215,14 +216,18 @@ public class MainViewModel : ViewModelBase
 
     public void UpdateDashboardMetrics()
     {
-        TotalTasksCount = Tasks.Count;
-        CompletedTasksCount = Tasks.Count(t => t.Status == Models.TaskStatus.Done);
-        OpenTasksCount = Tasks.Count(t => t.Status != Models.TaskStatus.Done);
-        OverdueTasksCount = Tasks.Count(t => t.DueDate.HasValue && t.DueDate.Value.Date < DateTime.Today && t.Status != Models.TaskStatus.Done);
+        var projectTasks = SelectedProject != null
+            ? Tasks.Where(t => t.ProjectId == SelectedProject.Id).ToList()
+            : new List<TaskItem>();
 
-        // Gewichteter Gesamtfortschritt gemäß Konzeption: (Summe aller erledigten Aufgaben / Summe aller Aufgaben) * 100
-        OverallProgress = TotalTasksCount == 0 
-            ? 0.0 
+        TotalTasksCount = projectTasks.Count;
+        CompletedTasksCount = projectTasks.Count(t => t.Status == Models.TaskStatus.Done);
+        OpenTasksCount = projectTasks.Count(t => t.Status != Models.TaskStatus.Done);
+        OverdueTasksCount = projectTasks.Count(t => t.DueDate.HasValue && t.DueDate.Value.Date < DateTime.Today && t.Status != Models.TaskStatus.Done);
+
+        // Fortschritt des ausgewählten Projekts: (erledigte Aufgaben / alle Aufgaben des Projekts) * 100
+        OverallProgress = TotalTasksCount == 0
+            ? 0.0
             : Math.Round(((double)CompletedTasksCount / TotalTasksCount) * 100, 1);
     }
 
@@ -382,6 +387,7 @@ public class MainViewModel : ViewModelBase
                 if (task.Project != null)
                 {
                     task.Project.Tasks.Add(task);
+                    task.Project.NotifyProgressChanged();
                 }
 
                 ApplyTaskFilter();
@@ -404,9 +410,15 @@ public class MainViewModel : ViewModelBase
             var task = db.Tasks.Find(SelectedTask.Id);
             if (task != null)
             {
+                var project = SelectedTask.Project ?? Projects.FirstOrDefault(p => p.Id == SelectedTask.ProjectId);
                 db.Tasks.Remove(task);
                 db.SaveChanges();
                 Tasks.Remove(SelectedTask);
+                if (project != null)
+                {
+                    project.Tasks.Remove(SelectedTask);
+                    project.NotifyProgressChanged();
+                }
                 ApplyTaskFilter();
                 UpdateDashboardMetrics();
             }
@@ -417,27 +429,25 @@ public class MainViewModel : ViewModelBase
         }
     }
 
-    private void ToggleTaskStatus()
+    private void ToggleTaskStatus(object? parameter)
     {
-        if (SelectedTask == null) return;
+        var targetTask = parameter as TaskItem ?? SelectedTask;
+        if (targetTask == null) return;
 
         try
         {
             using var db = new AppDbContext();
-            var task = db.Tasks.Find(SelectedTask.Id);
+            var task = db.Tasks.Find(targetTask.Id);
             if (task != null)
             {
-                task.Status = task.Status switch
-                {
-                    Models.TaskStatus.Open => Models.TaskStatus.InProgress,
-                    Models.TaskStatus.InProgress => Models.TaskStatus.Done,
-                    Models.TaskStatus.Done => Models.TaskStatus.Open,
-                    _ => Models.TaskStatus.Open
-                };
+                task.Status = task.Status == Models.TaskStatus.Done
+                    ? Models.TaskStatus.Open
+                    : Models.TaskStatus.Done;
 
                 db.SaveChanges();
-                SelectedTask.Status = task.Status;
-                OnPropertyChanged(nameof(FilteredTasks));
+                targetTask.Status = task.Status;
+                var project = targetTask.Project ?? Projects.FirstOrDefault(p => p.Id == targetTask.ProjectId);
+                project?.NotifyProgressChanged();
                 UpdateDashboardMetrics();
             }
         }

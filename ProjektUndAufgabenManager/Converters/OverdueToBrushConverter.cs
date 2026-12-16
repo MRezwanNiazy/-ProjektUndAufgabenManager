@@ -19,8 +19,8 @@ public class OverdueToBrushConverter : IMultiValueConverter
             }
         }
 
-        // Standard Textfarbe dunkelgrau
-        return new SolidColorBrush(Color.FromRgb(108, 117, 125));
+        // Standard Textfarbe dunkel (gut lesbar auf hellem und selektiertem Hintergrund)
+        return new SolidColorBrush(Color.FromRgb(15, 23, 42));
     }
 
     public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

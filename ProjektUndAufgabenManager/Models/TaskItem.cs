@@ -1,9 +1,12 @@
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 
 namespace ProjektUndAufgabenManager.Models;
 
-public class TaskItem
+public class TaskItem : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public int Id { get; set; }
 
     public int ProjectId { get; set; }
@@ -12,7 +15,19 @@ public class TaskItem
     [MaxLength(200)]
     public string Title { get; set; } = string.Empty;
 
-    public TaskStatus Status { get; set; } = TaskStatus.Open;
+    private TaskStatus _status = TaskStatus.Open;
+    public TaskStatus Status
+    {
+        get => _status;
+        set
+        {
+            if (_status != value)
+            {
+                _status = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status)));
+            }
+        }
+    }
 
     public TaskPriority Priority { get; set; } = TaskPriority.Medium;
 
