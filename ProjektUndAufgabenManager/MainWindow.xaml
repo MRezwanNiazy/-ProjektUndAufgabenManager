@@ -46,9 +46,13 @@
                 <!-- Projekte Sektion -->
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddProjectCommand}" Padding="8,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
+                    <Button DockPanel.Dock="Right" Content="✎" ToolTip="Projekt bearbeiten" Command="{Binding EditProjectCommand}" Padding="8,2" FontSize="11" Background="#475569" Margin="0,0,6,0"/>
                     <TextBlock Text="PROJEKTE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <ListBox ItemsSource="{Binding FilteredProjects}" SelectedItem="{Binding SelectedProject}" BorderBrush="{StaticResource BorderBrush}">
+                    <ListBox.InputBindings>
+                        <MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditProjectCommand}"/>
+                    </ListBox.InputBindings>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Margin="4">
@@ -129,6 +133,7 @@
                 <!-- Aktionen -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
                     <Button Content="+ Neue Aufgabe" Command="{Binding AddTaskCommand}" Margin="0,0,8,0" Background="{StaticResource PrimaryBrush}" FontWeight="SemiBold"/>
+                    <Button Content="Bearbeiten" Command="{Binding EditTaskCommand}" Margin="0,0,8,0" Background="#475569"/>
                     <Button Content="Aufgabe löschen" Command="{Binding DeleteTaskCommand}" Background="#DC2626"/>
                 </StackPanel>
             </Grid>
@@ -139,6 +144,9 @@
                           AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                           HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderThickness="0"
                           RowHeight="40">
+                    <DataGrid.InputBindings>
+                        <MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditTaskCommand}"/>
+                    </DataGrid.InputBindings>
                     <DataGrid.Resources>
                         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#DBEAFE"/>
                         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#0F172A"/>

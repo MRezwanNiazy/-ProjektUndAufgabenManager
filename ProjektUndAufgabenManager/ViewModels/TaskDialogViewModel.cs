@@ -35,6 +35,13 @@ public class TaskDialogViewModel : ViewModelBase
         set => SetProperty(ref _selectedProject, value);
     }
 
+    private Models.TaskStatus _selectedStatus = Models.TaskStatus.Open;
+    public Models.TaskStatus SelectedStatus
+    {
+        get => _selectedStatus;
+        set => SetProperty(ref _selectedStatus, value);
+    }
+
     private string _errorMessage = string.Empty;
     public string ErrorMessage
     {
@@ -42,8 +49,14 @@ public class TaskDialogViewModel : ViewModelBase
         set => SetProperty(ref _errorMessage, value);
     }
 
+    public bool IsEditMode { get; }
+    public string DialogTitle => IsEditMode ? "Aufgabe bearbeiten" : "Neue Aufgabe erstellen";
+    public string HeaderTitle => IsEditMode ? "Aufgabe bearbeiten" : "Neue Aufgabe anlegen";
+    public System.Windows.Visibility StatusVisibility => IsEditMode ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
     public ObservableCollection<Project> AvailableProjects { get; } = new();
     public Array PriorityValues => Enum.GetValues(typeof(TaskPriority));
+    public Array StatusValues => Enum.GetValues(typeof(Models.TaskStatus));
 
     public ICommand SaveCommand { get; }
     public ICommand CancelCommand { get; }
@@ -51,15 +64,32 @@ public class TaskDialogViewModel : ViewModelBase
     public event Action<bool>? RequestClose;
 
     public TaskItem? CreatedTask { get; private set; }
+    private readonly TaskItem? _existingTask;
 
-    public TaskDialogViewModel(IEnumerable<Project> projects, Project? preselectedProject = null)
+    public TaskDialogViewModel(IEnumerable<Project> projects, Project? preselectedProject = null, TaskItem? existingTask = null)
     {
         foreach (var p in projects)
         {
             AvailableProjects.Add(p);
         }
 
-        SelectedProject = preselectedProject ?? AvailableProjects.FirstOrDefault();
+        _existingTask = existingTask;
+        IsEditMode = existingTask != null;
+
+        if (existingTask != null)
+        {
+            Title = existingTask.Title;
+            SelectedPriority = existingTask.Priority;
+            DueDate = existingTask.DueDate;
+            SelectedStatus = existingTask.Status;
+            SelectedProject = AvailableProjects.FirstOrDefault(p => p.Id == existingTask.ProjectId)
+                ?? preselectedProject
+                ?? AvailableProjects.FirstOrDefault();
+        }
+        else
+        {
+            SelectedProject = preselectedProject ?? AvailableProjects.FirstOrDefault();
+        }
 
         SaveCommand = new RelayCommand(Save);
         CancelCommand = new RelayCommand(Cancel);
@@ -81,11 +111,12 @@ public class TaskDialogViewModel : ViewModelBase
 
         CreatedTask = new TaskItem
         {
+            Id = _existingTask?.Id ?? 0,
             Title = Title.Trim(),
             ProjectId = SelectedProject.Id,
             Priority = SelectedPriority,
             DueDate = DueDate,
-            Status = Models.TaskStatus.Open
+            Status = IsEditMode ? SelectedStatus : Models.TaskStatus.Open
         };
 
         RequestClose?.Invoke(true);

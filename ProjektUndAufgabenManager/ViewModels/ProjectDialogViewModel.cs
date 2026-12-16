@@ -34,6 +34,10 @@ public class ProjectDialogViewModel : ViewModelBase
         set => SetProperty(ref _errorMessage, value);
     }
 
+    public bool IsEditMode { get; }
+    public string DialogTitle => IsEditMode ? "Projekt bearbeiten" : "Neues Projekt erstellen";
+    public string HeaderTitle => IsEditMode ? "Projekt bearbeiten" : "Neues Projekt anlegen";
+
     public ObservableCollection<Category> AvailableCategories { get; } = new();
 
     public ICommand SaveCommand { get; }
@@ -42,15 +46,30 @@ public class ProjectDialogViewModel : ViewModelBase
     public event Action<bool>? RequestClose;
 
     public Project? CreatedProject { get; private set; }
+    private readonly Project? _existingProject;
 
-    public ProjectDialogViewModel(IEnumerable<Category> categories, Category? preselectedCategory = null)
+    public ProjectDialogViewModel(IEnumerable<Category> categories, Category? preselectedCategory = null, Project? existingProject = null)
     {
         foreach (var c in categories)
         {
             AvailableCategories.Add(c);
         }
 
-        SelectedCategory = preselectedCategory ?? AvailableCategories.FirstOrDefault();
+        _existingProject = existingProject;
+        IsEditMode = existingProject != null;
+
+        if (existingProject != null)
+        {
+            Name = existingProject.Name;
+            Description = existingProject.Description ?? string.Empty;
+            SelectedCategory = AvailableCategories.FirstOrDefault(c => c.Id == existingProject.CategoryId)
+                ?? preselectedCategory
+                ?? AvailableCategories.FirstOrDefault();
+        }
+        else
+        {
+            SelectedCategory = preselectedCategory ?? AvailableCategories.FirstOrDefault();
+        }
 
         SaveCommand = new RelayCommand(Save);
         CancelCommand = new RelayCommand(Cancel);
@@ -72,10 +91,11 @@ public class ProjectDialogViewModel : ViewModelBase
 
         CreatedProject = new Project
         {
+            Id = _existingProject?.Id ?? 0,
             Name = Name.Trim(),
             Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
             CategoryId = SelectedCategory.Id,
-            CreatedAt = DateTime.Now
+            CreatedAt = _existingProject?.CreatedAt ?? DateTime.Now
         };
 
         RequestClose?.Invoke(true);

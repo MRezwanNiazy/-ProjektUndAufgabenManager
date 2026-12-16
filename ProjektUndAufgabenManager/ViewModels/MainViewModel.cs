@@ -116,8 +116,10 @@ public class MainViewModel : ViewModelBase
     public ICommand AddCategoryCommand { get; }
     public ICommand DeleteCategoryCommand { get; }
     public ICommand AddProjectCommand { get; }
+    public ICommand EditProjectCommand { get; }
     public ICommand DeleteProjectCommand { get; }
     public ICommand AddTaskCommand { get; }
+    public ICommand EditTaskCommand { get; }
     public ICommand DeleteTaskCommand { get; }
     public ICommand ToggleTaskStatusCommand { get; }
 
@@ -127,8 +129,10 @@ public class MainViewModel : ViewModelBase
         AddCategoryCommand = new RelayCommand(AddCategory);
         DeleteCategoryCommand = new RelayCommand(DeleteCategory, () => SelectedCategory != null);
         AddProjectCommand = new RelayCommand(AddProject);
+        EditProjectCommand = new RelayCommand(EditProject, () => SelectedProject != null);
         DeleteProjectCommand = new RelayCommand(DeleteProject, () => SelectedProject != null);
         AddTaskCommand = new RelayCommand(AddTask, () => SelectedProject != null);
+        EditTaskCommand = new RelayCommand(EditTask, () => SelectedTask != null);
         DeleteTaskCommand = new RelayCommand(DeleteTask, () => SelectedTask != null);
         ToggleTaskStatusCommand = new RelayCommand(ToggleTaskStatus, param => (param as TaskItem ?? SelectedTask) != null);
 
@@ -329,6 +333,50 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    private void EditProject()
+    {
+        if (SelectedProject == null) return;
+
+        var targetProject = SelectedProject;
+        var dialogVm = new ProjectDialogViewModel(Categories, SelectedCategory, targetProject);
+        var dialog = new Views.ProjectDialog(dialogVm)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dialog.ShowDialog() == true && dialogVm.CreatedProject != null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var proj = db.Projects.Find(targetProject.Id);
+                if (proj == null) return;
+
+                var updated = dialogVm.CreatedProject;
+                proj.Name = updated.Name;
+                proj.Description = updated.Description;
+                proj.CategoryId = updated.CategoryId;
+                db.SaveChanges();
+
+                targetProject.Name = updated.Name;
+                targetProject.Description = updated.Description;
+                targetProject.CategoryId = updated.CategoryId;
+                targetProject.Category = Categories.FirstOrDefault(c => c.Id == updated.CategoryId);
+                targetProject.NotifyUpdated();
+
+                ApplyProjectFilter();
+                if (FilteredProjects.Contains(targetProject))
+                {
+                    SelectedProject = targetProject;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fehler beim Aktualisieren des Projekts: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+
     private void DeleteProject()
     {
         if (SelectedProject == null) return;
@@ -396,6 +444,67 @@ public class MainViewModel : ViewModelBase
             catch (Exception ex)
             {
                 MessageBox.Show($"Fehler beim Speichern der Aufgabe: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+
+    private void EditTask()
+    {
+        if (SelectedTask == null) return;
+
+        var targetTask = SelectedTask;
+        var dialogVm = new TaskDialogViewModel(Projects, SelectedProject, targetTask);
+        var dialog = new Views.TaskDialog(dialogVm)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dialog.ShowDialog() == true && dialogVm.CreatedTask != null)
+        {
+            try
+            {
+                using var db = new AppDbContext();
+                var task = db.Tasks.Find(targetTask.Id);
+                if (task == null) return;
+
+                var updated = dialogVm.CreatedTask;
+                var oldProjectId = targetTask.ProjectId;
+                var oldProject = targetTask.Project ?? Projects.FirstOrDefault(p => p.Id == oldProjectId);
+
+                task.Title = updated.Title;
+                task.ProjectId = updated.ProjectId;
+                task.Priority = updated.Priority;
+                task.DueDate = updated.DueDate;
+                task.Status = updated.Status;
+                db.SaveChanges();
+
+                targetTask.Title = updated.Title;
+                targetTask.ProjectId = updated.ProjectId;
+                targetTask.Priority = updated.Priority;
+                targetTask.DueDate = updated.DueDate;
+                targetTask.Status = updated.Status;
+
+                var newProject = Projects.FirstOrDefault(p => p.Id == updated.ProjectId);
+                targetTask.Project = newProject;
+                targetTask.NotifyUpdated();
+
+                if (oldProjectId != updated.ProjectId)
+                {
+                    oldProject?.Tasks.Remove(targetTask);
+                    if (newProject != null && !newProject.Tasks.Contains(targetTask))
+                    {
+                        newProject.Tasks.Add(targetTask);
+                    }
+                    oldProject?.NotifyProgressChanged();
+                }
+
+                newProject?.NotifyProgressChanged();
+                ApplyTaskFilter();
+                UpdateDashboardMetrics();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fehler beim Aktualisieren der Aufgabe: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

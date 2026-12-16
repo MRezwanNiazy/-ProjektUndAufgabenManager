@@ -7,6 +7,11 @@ public class TaskItem : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public void NotifyUpdated()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
     public int Id { get; set; }
 
     public int ProjectId { get; set; }

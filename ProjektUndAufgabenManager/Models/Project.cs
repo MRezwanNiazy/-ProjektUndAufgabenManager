@@ -12,6 +12,11 @@ public class Project : INotifyPropertyChanged
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ProgressPercentage)));
     }
+
+    public void NotifyUpdated()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
     public int Id { get; set; }
 
     public int CategoryId { get; set; }
