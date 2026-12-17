@@ -1,9 +1,17 @@
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 
 namespace ProjektUndAufgabenManager.Models;
 
-public class Category
+public class Category : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void NotifyUpdated()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+    }
+
     public int Id { get; set; }
 
     [Required]

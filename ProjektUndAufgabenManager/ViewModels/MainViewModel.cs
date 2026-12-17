@@ -200,7 +200,9 @@ public class MainViewModel : ViewModelBase
     // ==========================================
     public ICommand LoadDataCommand { get; }
     public ICommand AddCategoryCommand { get; }
+    public ICommand EditCategoryCommand { get; }
     public ICommand DeleteCategoryCommand { get; }
+    public ICommand ClearCategorySelectionCommand { get; }
     public ICommand AddProjectCommand { get; }
     public ICommand EditProjectCommand { get; }
     public ICommand DeleteProjectCommand { get; }
@@ -214,7 +216,9 @@ public class MainViewModel : ViewModelBase
     {
         LoadDataCommand = new RelayCommand(LoadData);
         AddCategoryCommand = new RelayCommand(AddCategory);
+        EditCategoryCommand = new RelayCommand(EditCategory, () => SelectedCategory != null);
         DeleteCategoryCommand = new RelayCommand(DeleteCategory, () => SelectedCategory != null);
+        ClearCategorySelectionCommand = new RelayCommand(() => SelectedCategory = null, () => SelectedCategory != null);
         AddProjectCommand = new RelayCommand(AddProject);
         EditProjectCommand = new RelayCommand(EditProject, () => SelectedProject != null);
         DeleteProjectCommand = new RelayCommand(DeleteProject, () => SelectedProject != null);
@@ -408,27 +412,80 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    private void EditCategory()
+    {
+        if (SelectedCategory == null) return;
+
+        var targetCategory = SelectedCategory;
+        var dialogVm = new CategoryDialogViewModel(targetCategory);
+        var dialog = new Views.CategoryDialog(dialogVm)
+        {
+            Owner = Application.Current?.MainWindow
+        };
+
+        if (dialog.ShowDialog() == true && dialogVm.CreatedCategory != null)
+        {
+            var updated = dialogVm.CreatedCategory;
+            if (Categories.Any(c => c.Id != targetCategory.Id && c.Name.Equals(updated.Name, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show($"Die Kategorie '{updated.Name}' existiert bereits.", "Hinweis", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                using var db = new AppDbContext();
+                var cat = db.Categories.Find(targetCategory.Id);
+                if (cat == null) return;
+
+                cat.Name = updated.Name;
+                db.SaveChanges();
+
+                targetCategory.Name = updated.Name;
+                targetCategory.NotifyUpdated();
+
+                foreach (var project in Projects.Where(p => p.CategoryId == targetCategory.Id))
+                {
+                    if (project.Category != null)
+                    {
+                        project.Category.Name = updated.Name;
+                    }
+                    project.NotifyUpdated();
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Fehler beim Aktualisieren der Kategorie: {ex.Message}", "Fehler", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+
     private void DeleteCategory()
     {
         if (SelectedCategory == null) return;
+
+        var targetCategory = SelectedCategory;
 
         try
         {
             using var db = new AppDbContext();
             // Prüfen ob Projekte zugeordnet sind (Löschregel: Restrict)
-            bool hasProjects = db.Projects.Any(p => p.CategoryId == SelectedCategory.Id);
+            bool hasProjects = db.Projects.Any(p => p.CategoryId == targetCategory.Id);
             if (hasProjects)
             {
                 MessageBox.Show("Die Kategorie kann nicht gelöscht werden, da ihr noch Projekte zugeordnet sind.", "Validierung", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            var cat = db.Categories.Find(SelectedCategory.Id);
+            var confirm = MessageBox.Show($"Möchten Sie die Kategorie '{targetCategory.Name}' wirklich löschen?", "Kategorie löschen", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            var cat = db.Categories.Find(targetCategory.Id);
             if (cat != null)
             {
                 db.Categories.Remove(cat);
                 db.SaveChanges();
-                Categories.Remove(SelectedCategory);
+                Categories.Remove(targetCategory);
                 SelectedCategory = null;
             }
         }

@@ -19,15 +19,28 @@ public class CategoryDialogViewModel : ViewModelBase
         set => SetProperty(ref _errorMessage, value);
     }
 
+    public bool IsEditMode { get; }
+    public string DialogTitle => IsEditMode ? "Kategorie bearbeiten" : "Neue Kategorie erstellen";
+    public string HeaderTitle => IsEditMode ? "Kategorie bearbeiten" : "Neue Kategorie anlegen";
+
     public ICommand SaveCommand { get; }
     public ICommand CancelCommand { get; }
 
     public event Action<bool>? RequestClose;
 
     public Category? CreatedCategory { get; private set; }
+    private readonly Category? _existingCategory;
 
-    public CategoryDialogViewModel()
+    public CategoryDialogViewModel(Category? existingCategory = null)
     {
+        _existingCategory = existingCategory;
+        IsEditMode = existingCategory != null;
+
+        if (existingCategory != null)
+        {
+            Name = existingCategory.Name;
+        }
+
         SaveCommand = new RelayCommand(Save);
         CancelCommand = new RelayCommand(Cancel);
     }
@@ -42,6 +55,7 @@ public class CategoryDialogViewModel : ViewModelBase
 
         CreatedCategory = new Category
         {
+            Id = _existingCategory?.Id ?? 0,
             Name = Name.Trim()
         };
 

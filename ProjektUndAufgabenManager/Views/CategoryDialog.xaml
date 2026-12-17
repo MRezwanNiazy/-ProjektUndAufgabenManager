@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Neue Kategorie erstellen" Height="230" Width="400"
+        Title="{Binding DialogTitle}" Height="230" Width="400"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         Background="{StaticResource BackgroundBrush}">
@@ -19,7 +19,7 @@
             </Grid.RowDefinitions>
 
             <!-- Kopfzeile -->
-            <TextBlock Grid.Row="0" Text="Neue Kategorie anlegen" FontSize="18" FontWeight="Bold"
+            <TextBlock Grid.Row="0" Text="{Binding HeaderTitle}" FontSize="18" FontWeight="Bold"
                        Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16"/>
 
             <!-- Eingabefeld -->

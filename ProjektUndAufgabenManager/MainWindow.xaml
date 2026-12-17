@@ -32,10 +32,16 @@
 
                 <!-- Kategorien Sektion -->
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddCategoryCommand}" Padding="8,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
+                    <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddCategoryCommand}" Padding="7,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
+                    <Button DockPanel.Dock="Right" Content="✎" ToolTip="Kategorie bearbeiten" Command="{Binding EditCategoryCommand}" Padding="7,2" FontSize="11" Background="#475569" Margin="0,0,4,0"/>
+                    <Button DockPanel.Dock="Right" Content="✕" ToolTip="Kategorie löschen" Command="{Binding DeleteCategoryCommand}" Padding="7,2" FontSize="11" Background="#DC2626" Margin="0,0,4,0"/>
+                    <Button DockPanel.Dock="Right" Content="Alle" ToolTip="Kategoriefilter zurücksetzen" Command="{Binding ClearCategorySelectionCommand}" Padding="7,2" FontSize="11" Background="#E2E8F0" Foreground="#1E293B" Margin="0,0,4,0"/>
                     <TextBlock Text="KATEGORIEN" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <ListBox DockPanel.Dock="Top" ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" Height="130" Margin="0,0,0,16" BorderBrush="{StaticResource BorderBrush}">
+                    <ListBox.InputBindings>
+                        <MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditCategoryCommand}"/>
+                    </ListBox.InputBindings>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Name}" FontWeight="Medium" VerticalAlignment="Center"/>
@@ -45,8 +51,9 @@
 
                 <!-- Projekte Sektion -->
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddProjectCommand}" Padding="8,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
-                    <Button DockPanel.Dock="Right" Content="✎" ToolTip="Projekt bearbeiten" Command="{Binding EditProjectCommand}" Padding="8,2" FontSize="11" Background="#475569" Margin="0,0,6,0"/>
+                    <Button DockPanel.Dock="Right" Content="+ Neu" Command="{Binding AddProjectCommand}" Padding="7,2" FontSize="11" Background="{StaticResource PrimaryBrush}"/>
+                    <Button DockPanel.Dock="Right" Content="✎" ToolTip="Projekt bearbeiten" Command="{Binding EditProjectCommand}" Padding="7,2" FontSize="11" Background="#475569" Margin="0,0,4,0"/>
+                    <Button DockPanel.Dock="Right" Content="✕" ToolTip="Projekt löschen" Command="{Binding DeleteProjectCommand}" Padding="7,2" FontSize="11" Background="#DC2626" Margin="0,0,4,0"/>
                     <TextBlock Text="PROJEKTE" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <ListBox ItemsSource="{Binding FilteredProjects}" SelectedItem="{Binding SelectedProject}" BorderBrush="{StaticResource BorderBrush}">
