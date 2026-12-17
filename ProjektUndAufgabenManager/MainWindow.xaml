@@ -5,10 +5,15 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:viewmodels="clr-namespace:ProjektUndAufgabenManager.ViewModels"
         xmlns:models="clr-namespace:ProjektUndAufgabenManager.Models"
+        xmlns:converters="clr-namespace:ProjektUndAufgabenManager.Converters"
         mc:Ignorable="d"
         Title="Projekt- und Aufgabenmanager" Height="750" Width="1100"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BackgroundBrush}">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </Window.Resources>
 
     <Window.DataContext>
         <viewmodels:MainViewModel />
@@ -173,6 +178,48 @@
                             Padding="10,4" Height="30" FontSize="12"
                             Background="#E2E8F0" Foreground="#1E293B"/>
                 </WrapPanel>
+
+                <!-- Projekt-übergreifende Fälligkeitsübersicht -->
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,0,0">
+                    <ToggleButton Content="Alle Projekte anzeigen"
+                                  IsChecked="{Binding ShowAllProjectsTasks}"
+                                  Padding="10,4" Height="28" FontSize="12" FontWeight="SemiBold"
+                                  Margin="0,0,8,0" Cursor="Hand" BorderThickness="0">
+                        <ToggleButton.Style>
+                            <Style TargetType="ToggleButton">
+                                <Setter Property="Background" Value="#E2E8F0"/>
+                                <Setter Property="Foreground" Value="#1E293B"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource PrimaryBrush}"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ToggleButton.Style>
+                    </ToggleButton>
+                    <TextBlock Text="Fristen-Schnellblick:" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="4,0,8,0"/>
+                    <Button Content="Alle" Command="{Binding ShowDueOverviewCommand}" CommandParameter="Alle"
+                            Padding="10,4" Height="28" FontSize="12" Margin="0,0,6,0" Background="#475569"/>
+                    <Button Content="Heute" Command="{Binding ShowDueOverviewCommand}" CommandParameter="Heute"
+                            Padding="10,4" Height="28" FontSize="12" Margin="0,0,6,0" Background="#0284C7"/>
+                    <Button Content="Diese Woche" Command="{Binding ShowDueOverviewCommand}" CommandParameter="Diese Woche"
+                            Padding="10,4" Height="28" FontSize="12" Margin="0,0,6,0" Background="#0284C7"/>
+                    <Button Content="Überfällig" Command="{Binding ShowDueOverviewCommand}" CommandParameter="Überfällig"
+                            Padding="10,4" Height="28" FontSize="12" Margin="0,0,6,0" Background="#DC2626"/>
+                    <Button Content="Zurück zum Projekt" Command="{Binding ResetFiltersCommand}"
+                            Visibility="{Binding ShowAllProjectsTasks, Converter={StaticResource BooleanToVisibilityConverter}}"
+                            Padding="10,4" Height="28" FontSize="12" Background="#E2E8F0" Foreground="#1E293B"/>
+                </WrapPanel>
             </StackPanel>
 
             <!-- 3. AUFGABENLISTE -->
@@ -185,6 +232,7 @@
                         <MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditTaskCommand}"/>
                     </DataGrid.InputBindings>
                     <DataGrid.Resources>
+                        <converters:BindingProxy x:Key="DataContextProxy" Data="{Binding}" />
                         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#DBEAFE"/>
                         <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#0F172A"/>
                         <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#E2E8F0"/>
@@ -193,6 +241,10 @@
                     <DataGrid.Columns>
                         <!-- Titel -->
                         <DataGridTextColumn Header="Titel" Binding="{Binding Title}" Width="*" FontWeight="SemiBold"/>
+
+                        <!-- Projekt (nur im projekt-übergreifenden Modus sichtbar) -->
+                        <DataGridTextColumn Header="Projekt" Binding="{Binding Project.Name}" Width="160"
+                                            Visibility="{Binding Data.ShowAllProjectsTasks, Source={StaticResource DataContextProxy}, Converter={StaticResource BooleanToVisibilityConverter}}"/>
 
                         <!-- Priorität mit Farbindikator -->
                         <DataGridTemplateColumn Header="Priorität" Width="120">

@@ -42,6 +42,11 @@ public class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _selectedProject, value))
             {
+                if (value != null && _showAllProjectsTasks)
+                {
+                    _showAllProjectsTasks = false;
+                    OnPropertyChanged(nameof(ShowAllProjectsTasks));
+                }
                 ApplyTaskFilter();
                 UpdateDashboardMetrics();
             }
@@ -157,6 +162,20 @@ public class MainViewModel : ViewModelBase
         }
     }
 
+    private bool _showAllProjectsTasks;
+    public bool ShowAllProjectsTasks
+    {
+        get => _showAllProjectsTasks;
+        set
+        {
+            if (SetProperty(ref _showAllProjectsTasks, value))
+            {
+                ApplyTaskFilter();
+                UpdateDashboardMetrics();
+            }
+        }
+    }
+
     // ==========================================
     // Dashboard Kennzahlen
     // ==========================================
@@ -211,6 +230,7 @@ public class MainViewModel : ViewModelBase
     public ICommand DeleteTaskCommand { get; }
     public ICommand ToggleTaskStatusCommand { get; }
     public ICommand ResetFiltersCommand { get; }
+    public ICommand ShowDueOverviewCommand { get; }
 
     public MainViewModel()
     {
@@ -227,6 +247,7 @@ public class MainViewModel : ViewModelBase
         DeleteTaskCommand = new RelayCommand(DeleteTask, () => SelectedTask != null);
         ToggleTaskStatusCommand = new RelayCommand(ToggleTaskStatus, param => (param as TaskItem ?? SelectedTask) != null);
         ResetFiltersCommand = new RelayCommand(ResetFilters);
+        ShowDueOverviewCommand = new RelayCommand(ShowDueOverview);
 
         // Daten beim Start laden
         LoadData();
@@ -292,16 +313,20 @@ public class MainViewModel : ViewModelBase
     {
         FilteredTasks.Clear();
 
-        if (SelectedProject == null)
+        if (!ShowAllProjectsTasks && SelectedProject == null)
         {
             return;
         }
 
-        var query = Tasks.Where(t => t.ProjectId == SelectedProject.Id);
+        var query = ShowAllProjectsTasks
+            ? Tasks.AsEnumerable()
+            : Tasks.Where(t => t.ProjectId == SelectedProject!.Id);
 
         if (!string.IsNullOrWhiteSpace(SearchQuery))
         {
-            query = query.Where(t => t.Title.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(t =>
+                t.Title.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase) ||
+                (ShowAllProjectsTasks && t.Project != null && t.Project.Name.Contains(SearchQuery, StringComparison.OrdinalIgnoreCase)));
         }
 
         query = SelectedPriorityFilter switch
@@ -352,21 +377,48 @@ public class MainViewModel : ViewModelBase
         _selectedStatusFilter = "Alle Status";
         _selectedDueDateFilter = "Alle Fristen";
         _selectedSortOption = "Fälligkeit (aufsteigend)";
+        _showAllProjectsTasks = false;
 
         OnPropertyChanged(nameof(SearchQuery));
         OnPropertyChanged(nameof(SelectedPriorityFilter));
         OnPropertyChanged(nameof(SelectedStatusFilter));
         OnPropertyChanged(nameof(SelectedDueDateFilter));
         OnPropertyChanged(nameof(SelectedSortOption));
+        OnPropertyChanged(nameof(ShowAllProjectsTasks));
 
         ApplyTaskFilter();
+        UpdateDashboardMetrics();
+    }
+
+    private void ShowDueOverview(object? parameter)
+    {
+        var targetFilter = (parameter as string) switch
+        {
+            "Heute" => "Heute",
+            "Diese Woche" => "Diese Woche",
+            "Überfällig" => "Überfällig",
+            _ => "Alle Fristen"
+        };
+
+        _showAllProjectsTasks = true;
+        _selectedDueDateFilter = targetFilter;
+        _selectedSortOption = "Fälligkeit (aufsteigend)";
+
+        OnPropertyChanged(nameof(ShowAllProjectsTasks));
+        OnPropertyChanged(nameof(SelectedDueDateFilter));
+        OnPropertyChanged(nameof(SelectedSortOption));
+
+        ApplyTaskFilter();
+        UpdateDashboardMetrics();
     }
 
     public void UpdateDashboardMetrics()
     {
-        var projectTasks = SelectedProject != null
-            ? Tasks.Where(t => t.ProjectId == SelectedProject.Id).ToList()
-            : new List<TaskItem>();
+        var projectTasks = ShowAllProjectsTasks
+            ? Tasks.ToList()
+            : (SelectedProject != null
+                ? Tasks.Where(t => t.ProjectId == SelectedProject.Id).ToList()
+                : new List<TaskItem>());
 
         TotalTasksCount = projectTasks.Count;
         CompletedTasksCount = projectTasks.Count(t => t.Status == Models.TaskStatus.Done);
